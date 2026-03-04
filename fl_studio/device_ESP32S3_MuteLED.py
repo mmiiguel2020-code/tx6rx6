@@ -4,8 +4,10 @@ import mixer
 
 BASE_TRACK = 1
 BASE_CC = 20
-COUNT = 8
+COUNT = 6
 CHANNEL = 0
+MOMENTARY_BASE_CC = 30
+ACCEPT_ANY_CHANNEL = True
 
 
 def _cc_to_track(cc):
@@ -16,6 +18,12 @@ def _cc_to_track(cc):
 
 def _track_to_cc(track):
     return BASE_CC + (track - BASE_TRACK)
+
+
+def _momentary_cc_to_track(cc):
+    if cc < MOMENTARY_BASE_CC or cc >= MOMENTARY_BASE_CC + COUNT:
+        return -1
+    return BASE_TRACK + (cc - MOMENTARY_BASE_CC)
 
 
 def _send_feedback(track):
@@ -38,13 +46,22 @@ def OnRefresh(flags):
 
 
 def OnMidiMsg(event):
-    if event.status != (midi.MIDI_CONTROLCHANGE + CHANNEL):
+    if (event.status & 0xF0) != midi.MIDI_CONTROLCHANGE:
+        return
+
+    event_channel = event.status & 0x0F
+    if (not ACCEPT_ANY_CHANNEL) and event_channel != CHANNEL:
         return
 
     track = _cc_to_track(event.data1)
-    if track < 0:
+    if track >= 0:
+        mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
+        _send_feedback(track)
+        event.handled = True
         return
 
-    mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
-    _send_feedback(track)
-    event.handled = True
+    track = _momentary_cc_to_track(event.data1)
+    if track >= 0:
+        mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
+        _send_feedback(track)
+        event.handled = True

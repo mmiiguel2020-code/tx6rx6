@@ -12,19 +12,16 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 ## Firmware
 - Archivo principal: src/main.cpp
 - MIDI OUT:
-  - Notes: 60..65 desde botones momentáneos
-  - CC de toggles físicos: 20..25
-  - Potes: CC 1, 7, 11
-- MIDI IN (feedback): CC 20..27 actualiza estado de mute para FL
-- LED RGB integrado:
-  - Amarillo: botón toggle físicamente presionado
-  - Azul: existe algún mute activo por feedback FL
-  - Verde: botón momentáneo presionado
+  - CC de botones momentáneos: 30..35
+  - CC de toggles físicos on/off: 20..25
+- MIDI IN (feedback): CC 20..25 actualiza estado de mute para FL
+- Sin potenciómetros
+- Sin control de LED
 
 ## FL Studio
 - Script base: fl_studio/device_ESP32S3_MuteLED.py
 - Mapeo actual en script:
-  - CC 20..27 -> tracks 1..8 (mute)
+  - CC 20..25 -> tracks 1..6 (mute)
   - Feedback de FL -> mismo CC de regreso al controlador
 
 ## Reglas para cambios futuros

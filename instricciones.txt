@@ -1,0 +1,27 @@
+INSTRICCIONES - ESP32S3 MIDI CC
+
+1) Abrir proyecto en VS Code.
+2) Conectar placa ESP32-S3 por USB.
+3) Compilar: pio run
+4) Subir firmware: pio run -t upload
+
+Mapeo actual:
+- 6 botones push -> CC 30..35
+- 6 botones on/off -> CC 20..25
+- Sin potenciometros
+- Sin control de LED
+
+FL Studio:
+1) Copiar fl_studio/device_ESP32S3_MuteLED.py a:
+   %USERPROFILE%\\Documents\\Image-Line\\FL Studio\\Settings\\Hardware\\
+2) Reiniciar FL Studio.
+3) Options > MIDI Settings:
+   - Activar ESP32-S3 MIDI Controller en Input y Output
+   - Mismo Port en ambos
+   - Controller type: ESP32S3_MuteLED
+
+Si upload falla:
+- Mantener BOOT
+- Pulsar RESET/EN
+- Soltar BOOT
+- Repetir pio run -t upload

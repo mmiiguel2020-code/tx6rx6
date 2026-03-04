@@ -1,19 +1,18 @@
 # FL Studio + ESP32-S3 (Mute + LED feedback)
 
 ## Mapa usado
-- CC 20..27 (canal MIDI 1) -> Mute tracks 1..8
+- CC 20..25 (canal MIDI 1) -> Mute tracks 1..6
 - Valor >= 64 -> mute ON
 - Valor < 64 -> mute OFF
-- FL devuelve el mismo CC 20..27 para feedback a la ESP32
+- FL devuelve el mismo CC 20..25 para feedback a la ESP32
 
 ## Firmware ESP32
 Ya está configurado para:
+- Enviar CC 30..35 con 6 botones momentáneos
 - Enviar CC 20..25 con 6 botones toggle físicos
-- Recibir CC 20..27 desde FL y actualizar `toggleState` (8 tracks)
-- LED RGB integrado:
-  - Amarillo: botón toggle físicamente presionado
-  - Azul: hay al menos un mute activo en tracks 1..8 (feedback de FL)
-  - Verde: nota momentánea presionada
+- Recibir CC 20..25 desde FL y actualizar `toggleState` (6 tracks)
+- Sin potenciómetros
+- Sin control de LED
 
 ## Instalar script en FL Studio
 1. Copia `device_ESP32S3_MuteLED.py` a:
@@ -26,9 +25,9 @@ Ya está configurado para:
 
 ## Prueba rápida
 1. Reinicia FL Studio.
-2. Presiona un toggle físico (CC20..25) en la ESP32 para tracks 1..6.
+2. Presiona un toggle físico (CC20..25) en la ESP32.
 3. Verifica que mutea el track correspondiente.
-4. Cambia mute con mouse en FL (tracks 1..8): el estado debe volver a la ESP32 (LED azul si hay mutes activos).
+4. Cambia mute con mouse en FL (tracks 1..6): el estado debe volver a la ESP32 por feedback CC.
 
 ## Subir firmware
 Desde este proyecto:

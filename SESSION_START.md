@@ -22,3 +22,17 @@ Quiero continuar este proyecto ESP32-S3 MIDI + FL Studio. Lee .github/copilot-in
 - Entrar en modo boot (mantener BOOT, tocar RESET, soltar BOOT)
 - Reintentar upload
 - Evitar puertos COM fijos mientras Windows cambia la enumeración
+
+## Historial recuperado
+
+- Ver resumen cronológico: [HISTORIAL_RECUPERADO.md](HISTORIAL_RECUPERADO.md)
+
+## Estado estable validado (2026-03-03)
+
+- RX USB en laptop, TX alimentado con cargador de pared.
+- En FL Studio habilitar solo el RX (`ESP32-S3 MIDI Controller`) en Input/Output con el mismo Port.
+- Si FL se traba al iniciar, desactivar temporalmente `device_ESP32S3_MuteLED.py` (renombrar a `.off`) y abrir FL sin dispositivos conectados.
+- Firmware a usar:
+	- RX: `pio run -e esp32s3_rx -t upload`
+	- TX: `pio run -e esp32s3_tx -t upload`
+- Si falla upload por puerto serie, usar modo boot manual (BOOT + RESET) y reintentar.

@@ -1,0 +1,249 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <esp_now.h>
+
+#if defined(ROLE_RX)
+#include "USB.h"
+#include "esp32-hal-tinyusb.h"
+#endif
+
+#if !defined(ROLE_TX) && !defined(ROLE_RX)
+#define ROLE_RX 1
+#endif
+
+static constexpr uint8_t MOMENTARY_PINS[6] = {4, 5, 6, 7, 15, 16};
+static constexpr uint8_t MOMENTARY_CCS[6] = {30, 31, 32, 33, 34, 35};
+static constexpr uint8_t TOGGLE_PINS[6] = {8, 9, 10, 11, 12, 13};
+static constexpr uint8_t TOGGLE_CCS[6] = {20, 21, 22, 23, 24, 25};
+static constexpr uint8_t MIDI_CHANNEL = 1;
+static constexpr uint32_t DEBOUNCE_MS = 20;
+
+struct EspNowStatePacket {
+  uint8_t version;
+  uint8_t seq;
+  uint8_t momentaryMask;
+  uint8_t toggleMask;
+};
+
+static constexpr uint8_t PACKET_VERSION = 1;
+static constexpr uint8_t ESP_NOW_CHANNEL = 1;
+static constexpr uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+
+#if defined(ROLE_TX)
+bool momentaryPressed[6] = {};
+bool togglePhysicalPressed[6] = {};
+bool toggleState[6] = {};
+uint32_t momentaryLastChangeMs[6] = {};
+uint32_t toggleLastChangeMs[6] = {};
+EspNowStatePacket txPacket = {PACKET_VERSION, 0, 0, 0};
+uint32_t lastTxMs = 0;
+
+void initButtons() {
+  for (uint8_t i = 0; i < 6; i++) {
+    pinMode(MOMENTARY_PINS[i], INPUT_PULLUP);
+    momentaryPressed[i] = (digitalRead(MOMENTARY_PINS[i]) == LOW);
+  }
+  for (uint8_t i = 0; i < 6; i++) {
+    pinMode(TOGGLE_PINS[i], INPUT_PULLUP);
+    togglePhysicalPressed[i] = (digitalRead(TOGGLE_PINS[i]) == LOW);
+  }
+}
+
+bool scanButtons(uint32_t nowMs) {
+  bool changed = false;
+
+  for (uint8_t i = 0; i < 6; i++) {
+    bool pressedNow = (digitalRead(MOMENTARY_PINS[i]) == LOW);
+    if (pressedNow != momentaryPressed[i] && nowMs - momentaryLastChangeMs[i] >= DEBOUNCE_MS) {
+      momentaryLastChangeMs[i] = nowMs;
+      momentaryPressed[i] = pressedNow;
+      changed = true;
+    }
+  }
+
+  for (uint8_t i = 0; i < 6; i++) {
+    bool pressedNow = (digitalRead(TOGGLE_PINS[i]) == LOW);
+    if (pressedNow != togglePhysicalPressed[i] && nowMs - toggleLastChangeMs[i] >= DEBOUNCE_MS) {
+      toggleLastChangeMs[i] = nowMs;
+      togglePhysicalPressed[i] = pressedNow;
+      if (pressedNow) {
+        toggleState[i] = !toggleState[i];
+        changed = true;
+      }
+    }
+  }
+
+  return changed;
+}
+
+void updatePacketFromState() {
+  uint8_t mMask = 0;
+  uint8_t tMask = 0;
+
+  for (uint8_t i = 0; i < 6; i++) {
+    if (momentaryPressed[i]) {
+      mMask |= (1u << i);
+    }
+    if (toggleState[i]) {
+      tMask |= (1u << i);
+    }
+  }
+
+  txPacket.version = PACKET_VERSION;
+  txPacket.seq++;
+  txPacket.momentaryMask = mMask;
+  txPacket.toggleMask = tMask;
+}
+#endif
+
+#if defined(ROLE_RX)
+static uint16_t midiDescriptorCb(uint8_t *dst, uint8_t *itf) {
+  uint8_t itfnum = *itf;
+  *itf += 2;
+
+  uint8_t epOut = tinyusb_get_free_duplex_endpoint();
+  if (!epOut) {
+    return 0;
+  }
+
+  uint8_t epIn = 0x80 | epOut;
+  uint8_t desc[] = {TUD_MIDI_DESCRIPTOR(itfnum, 0, epOut, epIn, 64)};
+  memcpy(dst, desc, sizeof(desc));
+  return sizeof(desc);
+}
+
+__attribute__((constructor))
+static void registerMidiInterface() {
+  tinyusb_enable_interface(USB_INTERFACE_MIDI, TUD_MIDI_DESC_LEN, midiDescriptorCb);
+}
+
+bool rxMomentaryState[6] = {};
+bool rxToggleState[6] = {};
+bool rxEspNowReady = false;
+portMUX_TYPE rxPacketMux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool rxPacketPending = false;
+EspNowStatePacket rxPendingPacket = {PACKET_VERSION, 0, 0, 0};
+
+static inline void sendMidi3(uint8_t status, uint8_t d1, uint8_t d2) {
+  uint8_t msg[3] = {status, d1, d2};
+  tud_midi_stream_write(0, msg, 3);
+}
+
+void sendCC(uint8_t cc, uint8_t value) {
+  sendMidi3(0xB0 | (MIDI_CHANNEL - 1), cc, value);
+}
+
+void applyPacketToMidi(const EspNowStatePacket &packet) {
+  for (uint8_t i = 0; i < 6; i++) {
+    bool momentaryOn = (packet.momentaryMask & (1u << i)) != 0;
+    if (momentaryOn != rxMomentaryState[i]) {
+      rxMomentaryState[i] = momentaryOn;
+      if (tud_midi_mounted()) {
+        sendCC(MOMENTARY_CCS[i], momentaryOn ? 127 : 0);
+      }
+    }
+
+    bool toggleOn = (packet.toggleMask & (1u << i)) != 0;
+    if (toggleOn != rxToggleState[i]) {
+      rxToggleState[i] = toggleOn;
+      if (tud_midi_mounted()) {
+        sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
+      }
+    }
+  }
+}
+#endif
+
+void initEspNow() {
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+
+  if (esp_now_init() != ESP_OK) {
+    return;
+  }
+
+  esp_now_peer_info_t peerInfo = {};
+  memcpy(peerInfo.peer_addr, BROADCAST_MAC, 6);
+  peerInfo.channel = ESP_NOW_CHANNEL;
+  peerInfo.encrypt = false;
+
+  if (!esp_now_is_peer_exist(BROADCAST_MAC)) {
+    esp_now_add_peer(&peerInfo);
+  }
+}
+
+#if defined(ROLE_RX)
+void onEspNowRx(const uint8_t *mac, const uint8_t *data, int len) {
+  (void)mac;
+  if (len != sizeof(EspNowStatePacket)) {
+    return;
+  }
+
+  EspNowStatePacket packet;
+  memcpy(&packet, data, sizeof(packet));
+  if (packet.version != PACKET_VERSION) {
+    return;
+  }
+
+  portENTER_CRITICAL(&rxPacketMux);
+  rxPendingPacket = packet;
+  rxPacketPending = true;
+  portEXIT_CRITICAL(&rxPacketMux);
+}
+#endif
+
+void setup() {
+#if defined(ROLE_RX)
+  USB.productName("ESP32-S3 MIDI Controller");
+  USB.manufacturerName("ESP32S3");
+  USB.begin();
+#else
+  initEspNow();
+#endif
+
+#if defined(ROLE_TX)
+  initButtons();
+#endif
+}
+
+void loop() {
+#if defined(ROLE_TX)
+  uint32_t now = millis();
+  bool changed = scanButtons(now);
+
+  if (changed || (now - lastTxMs) > 40) {
+    updatePacketFromState();
+    esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
+    lastTxMs = now;
+  }
+
+  delay(1);
+#else
+  if (!rxEspNowReady && tud_midi_mounted()) {
+    initEspNow();
+    esp_now_register_recv_cb(onEspNowRx);
+    rxEspNowReady = true;
+  }
+
+  uint8_t midiIn[16];
+  while (tud_midi_available()) {
+    tud_midi_stream_read(midiIn, sizeof(midiIn));
+  }
+
+  bool hasPendingPacket = false;
+  EspNowStatePacket packetToApply;
+  portENTER_CRITICAL(&rxPacketMux);
+  if (rxPacketPending) {
+    packetToApply = rxPendingPacket;
+    rxPacketPending = false;
+    hasPendingPacket = true;
+  }
+  portEXIT_CRITICAL(&rxPacketMux);
+
+  if (hasPendingPacket && tud_midi_mounted()) {
+    applyPacketToMidi(packetToApply);
+  }
+
+  delay(1);
+#endif
+}

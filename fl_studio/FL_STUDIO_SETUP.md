@@ -23,6 +23,14 @@ Ya está configurado para:
 5. En Controller type, selecciona `ESP32S3_MuteLED`.
 6. Usa el mismo número de **Port** en Input y Output.
 
+## Importante: teclado laptop + teclado HID (piano)
+- El script `ESP32S3_MuteLED` ahora escucha solo **canal MIDI 1** (ESP32), para evitar cruces.
+- Si usas `tools/hid2midi`, configúralo en otro puerto virtual (ejemplo `HID2MIDI`) y en FL déjalo como **Generic controller** o como entrada de notas, **sin** asignarle `ESP32S3_MuteLED`.
+- Mantén puertos separados:
+   - `ESP32-S3 MIDI Controller` -> script `ESP32S3_MuteLED` (mutes CC 20..25 / 30..35)
+   - `HID2MIDI` -> notas para piano/SSD5
+- Para el teclado de laptop en FL, activa `Typing keyboard to piano` (`Ctrl+T`).
+
 ## Prueba rápida
 1. Reinicia FL Studio.
 2. Presiona un toggle físico (CC20..25) en la ESP32.

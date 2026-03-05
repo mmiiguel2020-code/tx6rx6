@@ -7,7 +7,8 @@ BASE_CC = 20
 COUNT = 6
 CHANNEL = 0
 MOMENTARY_BASE_CC = 30
-ACCEPT_ANY_CHANNEL = True
+ACCEPT_ANY_CHANNEL = False
+ENABLE_MOMENTARY_INPUT = False
 
 
 def _cc_to_track(cc):
@@ -53,6 +54,7 @@ def OnMidiMsg(event):
     if (not ACCEPT_ANY_CHANNEL) and event_channel != CHANNEL:
         return
 
+    # Safe mode: only physical toggle CCs (20..25) affect FL mute.
     track = _cc_to_track(event.data1)
     if track >= 0:
         mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
@@ -60,8 +62,9 @@ def OnMidiMsg(event):
         event.handled = True
         return
 
-    track = _momentary_cc_to_track(event.data1)
-    if track >= 0:
-        mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
-        _send_feedback(track)
-        event.handled = True
+    if ENABLE_MOMENTARY_INPUT:
+        track = _momentary_cc_to_track(event.data1)
+        if track >= 0:
+            mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
+            _send_feedback(track)
+            event.handled = True

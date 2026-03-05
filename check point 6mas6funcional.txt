@@ -1,0 +1,9 @@
+Checkpoint funcional 6mas6
+
+Comando para volver exactamente a este punto:
+
+git reset --hard cdbac4a
+
+(Opcional, verificar historial antes)
+
+git log --oneline --decorate -n 10

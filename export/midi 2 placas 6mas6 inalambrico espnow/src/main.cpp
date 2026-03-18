@@ -170,15 +170,43 @@ void sendCC(uint8_t cc, uint8_t value) {
 }
 
 void applyPacketToMidi(const EspNowStatePacket &packet) {
+  // Grupo excluyente (CC30..35): solo un botón activo a la vez.
+  uint8_t selectedMomentary = 0xFF;
   for (uint8_t i = 0; i < 6; i++) {
-    bool momentaryOn = (packet.momentaryMask & (1u << i)) != 0;
-    if (momentaryOn != rxMomentaryState[i]) {
-      rxMomentaryState[i] = momentaryOn;
+    if (packet.momentaryMask & (1u << i)) {
+      selectedMomentary = i;
+      break;
+    }
+  }
+
+  // Detectar cambio en la selección excluyente.
+  uint8_t lastSelectedMomentary = 0xFF;
+  for (uint8_t i = 0; i < 6; i++) {
+    if (rxMomentaryState[i]) {
+      lastSelectedMomentary = i;
+      break;
+    }
+  }
+
+  if (selectedMomentary != lastSelectedMomentary) {
+    // Apagar el anterior.
+    if (lastSelectedMomentary < 6) {
+      rxMomentaryState[lastSelectedMomentary] = false;
       if (tud_midi_mounted()) {
-        sendCC(MOMENTARY_CCS[i], momentaryOn ? 127 : 0);
+        sendCC(MOMENTARY_CCS[lastSelectedMomentary], 0);
       }
     }
+    // Encender el nuevo.
+    if (selectedMomentary < 6) {
+      rxMomentaryState[selectedMomentary] = true;
+      if (tud_midi_mounted()) {
+        sendCC(MOMENTARY_CCS[selectedMomentary], 127);
+      }
+    }
+  }
 
+  // Grupo on/off independiente (CC20..25): cada bit es independiente.
+  for (uint8_t i = 0; i < 6; i++) {
     bool toggleOn = (packet.toggleMask & (1u << i)) != 0;
     if (toggleOn != rxToggleState[i]) {
       rxToggleState[i] = toggleOn;
@@ -187,7 +215,7 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       }
     }
   }
-}
+
 #endif
 
 void initEspNow() {

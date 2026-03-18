@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>
+#include <esp_sleep.h>
 
 #if defined(ROLE_RX)
 #include "USB.h"
@@ -37,6 +38,11 @@ uint32_t momentaryLastChangeMs[6] = {};
 uint32_t toggleLastChangeMs[6] = {};
 EspNowStatePacket txPacket = {PACKET_VERSION, 0, 0, 0};
 uint32_t lastTxMs = 0;
+uint32_t lastUserActivityMs = 0;
+uint32_t lastScanMs = 0;
+static constexpr uint32_t TX_HEARTBEAT_MS = 1000;
+static constexpr uint32_t TX_IDLE_DEEP_SLEEP_MS = 300000;
+static constexpr uint32_t TX_SCAN_INTERVAL_MS = 5;
 
 void initButtons() {
   for (uint8_t i = 0; i < 6; i++) {
@@ -93,6 +99,27 @@ void updatePacketFromState() {
   txPacket.seq++;
   txPacket.momentaryMask = mMask;
   txPacket.toggleMask = tMask;
+}
+
+uint64_t buildWakeMaskFromButtons() {
+  uint64_t wakeMask = 0;
+  for (uint8_t i = 0; i < 6; i++) {
+    wakeMask |= (1ULL << MOMENTARY_PINS[i]);
+    wakeMask |= (1ULL << TOGGLE_PINS[i]);
+  }
+  return wakeMask;
+}
+
+void enterDeepSleepIfIdle(uint32_t nowMs) {
+  if (nowMs - lastUserActivityMs < TX_IDLE_DEEP_SLEEP_MS) {
+    return;
+  }
+
+  uint64_t wakeMask = buildWakeMaskFromButtons();
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  esp_sleep_enable_ext1_wakeup(wakeMask, ESP_EXT1_WAKEUP_ANY_LOW);
+  delay(5);
+  esp_deep_sleep_start();
 }
 #endif
 
@@ -203,19 +230,34 @@ void setup() {
 
 #if defined(ROLE_TX)
   initButtons();
+  lastUserActivityMs = millis();
+  updatePacketFromState();
+  esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
+  lastTxMs = millis();
 #endif
 }
 
 void loop() {
 #if defined(ROLE_TX)
   uint32_t now = millis();
-  bool changed = scanButtons(now);
+  if (now - lastScanMs >= TX_SCAN_INTERVAL_MS) {
+    lastScanMs = now;
+    bool changed = scanButtons(now);
+    if (changed) {
+      lastUserActivityMs = now;
+      updatePacketFromState();
+      esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
+      lastTxMs = now;
+    }
+  }
 
-  if (changed || (now - lastTxMs) > 40) {
+  if (now - lastTxMs >= TX_HEARTBEAT_MS) {
     updatePacketFromState();
     esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
     lastTxMs = now;
   }
+
+  enterDeepSleepIfIdle(now);
 
   delay(1);
 #else

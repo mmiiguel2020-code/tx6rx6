@@ -49,6 +49,8 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 - Antes de cerrar VS Code o apagar la laptop, ejecutar la tarea `Checkpoint: Save Session Before Close`.
 - Esa tarea genera/actualiza `SESSION_CHECKPOINT.md`, hace `git add -A` y crea un commit automático de checkpoint.
 - No cerrar la sesión de trabajo dejando cambios sin checkpoint en git.
+- Alternativa rápida: ejecutar `checkpoint_and_close.bat` desde la raíz del repo.
+- Si ya hay remoto configurado, usar `Checkpoint: Save Session + Push` para guardar y subir en un solo paso.
 
 ### Branches activas
 - `feature/tx-espnow-upload` - Subida de TX (bloqueado por puerto COM)
@@ -61,6 +63,11 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 2. Hacer cambios
 3. Commit descriptivo: `git commit -m "feat/fix: descripción del cambio"`
 4. Merge a master solo después de validación: `git merge feature/...`
+
+### Flujo TX
+- Trabajar TX en `feature/tx-espnow-upload`.
+- Para subir TX y dejar registro git aunque falle, usar la tarea `TX: Upload With Git Checkpoint`.
+- Esa tarea intenta `pio run -e esp32s3_tx -t upload` dentro de `midi 2 placas 6mas6 inalambrico espnow` y luego crea checkpoint con resultado `OK` o `FAILED`.
 
 ### Commits recientes
 - ee750d9: session: 2026-03-18 diagnosing TX serial port issue
@@ -80,6 +87,8 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 - Subir: `pio run -t upload`
 - Monitor: `pio device monitor -b 115200`
 - Checkpoint antes de cerrar: `powershell -ExecutionPolicy Bypass -File .\tools\checkpoint\save_session.ps1 -Note "cierre de sesion"`
+- Checkpoint + push: `powershell -ExecutionPolicy Bypass -File .\tools\checkpoint\save_and_push_session.ps1 -Note "cierre de sesion"`
+- TX con checkpoint git: `powershell -ExecutionPolicy Bypass -File .\tools\tx\upload_tx_with_git.ps1 -Note "subida TX"`
 - Git status: `git status`
 - Commit: `git commit -am "mensaje descriptivo"`
 - Ver historial: `git log --oneline -10`

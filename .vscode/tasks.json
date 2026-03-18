@@ -70,6 +70,44 @@
         "panel": "dedicated",
         "clear": true
       }
+    },
+    {
+      "label": "Checkpoint: Save Session + Push",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/checkpoint/save_and_push_session.ps1",
+        "-Note",
+        "${input:checkpointNote}"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "TX: Upload With Git Checkpoint",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/tx/upload_tx_with_git.ps1",
+        "-Note",
+        "${input:checkpointNote}"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
     }
   ]
 }

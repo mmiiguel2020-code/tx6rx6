@@ -42,14 +42,38 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
   - CC 20..25 -> tracks 1..6 (mute)
   - Feedback de FL -> mismo CC de regreso al controlador
 
+## Git Workflow (desde 2026-03-18)
+**REGLA: TODO se registra en git. Cada tarea = rama + commit.**
+
+### Branches activas
+- `feature/tx-espnow-upload` - Subida de TX (bloqueado por puerto COM)
+- `feature/rx-espnow-upload` - Subida de RX (depende de TX)
+- `feature/fl-studio-script-2groups` - Script FL actualizado
+- `master` - Rama principal (merges validados)
+
+### Flujo de trabajo
+1. Crear rama para tarea: `git checkout -b feature/descripcion`
+2. Hacer cambios
+3. Commit descriptivo: `git commit -m "feat/fix: descripción del cambio"`
+4. Merge a master solo después de validación: `git merge feature/...`
+
+### Commits recientes
+- ee750d9: session: 2026-03-18 diagnosing TX serial port issue
+- ad06205: feat: RX con lógica de 2 grupos
+- f93728c: feat: 2 grupos de botones MIDI
+
 ## Reglas para cambios futuros
 - Mantener solución simple y estable (MVP).
 - No romper mapeos CC existentes sin documentar.
 - Cuando se cambie mapeo, actualizar también:
   - fl_studio/FL_STUDIO_SETUP.md
   - este archivo de instrucciones.
+  - **Registrar en git: `git commit -m "docs: updated mapeo in FL_STUDIO_SETUP.md"`**
 
 ## Comandos frecuentes
-- Compilar: pio run
-- Subir: pio run -t upload
-- Monitor: pio device monitor -b 115200
+- Compilar: `pio run`
+- Subir: `pio run -t upload`
+- Monitor: `pio device monitor -b 115200`
+- Git status: `git status`
+- Commit: `git commit -am "mensaje descriptivo"`
+- Ver historial: `git log --oneline -10`

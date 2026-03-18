@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_sleep.h>
+#include <esp_wifi.h>
 
 #if defined(ROLE_RX)
 #include "USB.h"
@@ -192,6 +193,9 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
 void initEspNow() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+  esp_wifi_set_promiscuous(true);
+  esp_wifi_set_channel(ESP_NOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+  esp_wifi_set_promiscuous(false);
 
   if (esp_now_init() != ESP_OK) {
     return;
@@ -232,6 +236,9 @@ void setup() {
   USB.productName("ESP32-S3 MIDI Controller");
   USB.manufacturerName("ESP32S3");
   USB.begin();
+  initEspNow();
+  esp_now_register_recv_cb(onEspNowRx);
+  rxEspNowReady = true;
 #else
   initEspNow();
 #endif
@@ -269,12 +276,6 @@ void loop() {
 
   delay(1);
 #else
-  if (!rxEspNowReady && tud_midi_mounted()) {
-    initEspNow();
-    esp_now_register_recv_cb(onEspNowRx);
-    rxEspNowReady = true;
-  }
-
   uint8_t midiIn[16];
   while (tud_midi_available()) {
     tud_midi_stream_read(midiIn, sizeof(midiIn));

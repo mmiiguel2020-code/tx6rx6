@@ -1,10 +1,9 @@
 # FL Studio + ESP32-S3 (Mute + LED feedback)
 
 ## Mapa usado
-- CC 20..25 (canal MIDI 1) -> Mute tracks 1..6
-- Valor >= 64 -> mute ON
-- Valor < 64 -> mute OFF
-- FL devuelve el mismo CC 20..25 para feedback a la ESP32
+- Grupo excluyente: CC 30..35 (canal MIDI 1) -> tracks 1..6 (solo uno activo)
+- Grupo on/off independiente: CC 20..25 (canal MIDI 1) -> tracks 1..6
+- FL devuelve CC 20..25 para feedback del grupo on/off
 
 ## Firmware ESP32
 Ya está configurado para:
@@ -13,6 +12,22 @@ Ya está configurado para:
 - Recibir CC 20..25 desde FL y actualizar `toggleState` (6 tracks)
 - Sin potenciómetros
 - Sin control de LED
+
+## Mapa físico de botones
+- Grupo excluyentes (CC 30..35):
+   - Botón 1: IO4 ↔ GND
+   - Botón 2: IO5 ↔ GND
+   - Botón 3: IO6 ↔ GND
+   - Botón 4: IO7 ↔ GND
+   - Botón 5: IO15 ↔ GND
+   - Botón 6: IO16 ↔ GND
+- Grupo otros 6 (CC 20..25):
+   - Botón 7: IO8 ↔ GND
+   - Botón 8: IO9 ↔ GND
+   - Botón 9: IO10 ↔ GND
+   - Botón 10: IO11 ↔ GND
+   - Botón 11: IO12 ↔ GND
+   - Botón 12: IO13 ↔ GND
 
 ## Instalar script en FL Studio
 1. Copia `device_ESP32S3_MuteLED.py` a:
@@ -27,7 +42,7 @@ Ya está configurado para:
 - El script `ESP32S3_MuteLED` ahora escucha solo **canal MIDI 1** (ESP32), para evitar cruces.
 - Si usas `tools/hid2midi`, configúralo en otro puerto virtual (ejemplo `HID2MIDI`) y en FL déjalo como **Generic controller** o como entrada de notas, **sin** asignarle `ESP32S3_MuteLED`.
 - Mantén puertos separados:
-   - `ESP32-S3 MIDI Controller` -> script `ESP32S3_MuteLED` (mutes CC 20..25 / 30..35)
+   - `ESP32-S3 MIDI Controller` -> script `ESP32S3_MuteLED` (CC 30..35 excluyente + CC 20..25 on/off)
    - `HID2MIDI` -> notas para piano/SSD5
 - Para el teclado de laptop en FL, activa `Typing keyboard to piano` (`Ctrl+T`).
 

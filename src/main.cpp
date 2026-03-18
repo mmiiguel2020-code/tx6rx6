@@ -37,13 +37,15 @@ static void _register_midi_interface() {
 // ====================================================================
 static constexpr uint8_t MIDI_CHANNEL = 1; // 1..16
 
-// 6 botones momentáneos en formato CC (127 al presionar / 0 al soltar)
+// Grupo excluyente (6 botones): CC30..35, solo 1 activo a la vez
 static constexpr uint8_t NOTE_PINS[6]    = {4, 5, 6, 7, 15, 16};
 static constexpr uint8_t MOMENTARY_CCS[6] = {30, 31, 32, 33, 34, 35};
 bool notePressed[6] = {};
 static constexpr uint8_t NOTE_COUNT = sizeof(NOTE_PINS) / sizeof(NOTE_PINS[0]);
+static constexpr uint8_t NO_SELECTION = 0xFF;
+uint8_t selectedMomentaryIndex = NO_SELECTION;
 
-// 6 botones toggle físicos (on/off)
+// Grupo on/off independiente (6 botones): CC20..25
 static constexpr uint8_t TOGGLE_PINS[6] = {8, 9, 10, 11, 12, 13};
 static constexpr uint8_t TOGGLE_CCS[6]  = {20, 21, 22, 23, 24, 25};
 bool togglePhysicalPressed[6] = {};
@@ -68,6 +70,20 @@ void sendCC(uint8_t cc, uint8_t value) {
   sendMidi3(0xB0 | (MIDI_CHANNEL - 1), cc, value);
 }
 
+void setExclusiveMomentarySelection(uint8_t selectedIndex) {
+  if (selectedIndex >= NOTE_COUNT) return;
+
+  // Repetir el mismo botón no cambia estado.
+  if (selectedMomentaryIndex == selectedIndex) return;
+
+  if (selectedMomentaryIndex < NOTE_COUNT) {
+    sendCC(MOMENTARY_CCS[selectedMomentaryIndex], 0);
+  }
+
+  selectedMomentaryIndex = selectedIndex;
+  sendCC(MOMENTARY_CCS[selectedMomentaryIndex], 127);
+}
+
 // ====================================================================
 // Configuración de pines
 // ====================================================================
@@ -79,6 +95,7 @@ void setupButtons() {
   for (uint8_t i = 0; i < TOGGLE_PHYSICAL_COUNT; i++) {
     pinMode(TOGGLE_PINS[i], INPUT_PULLUP);
     togglePhysicalPressed[i] = (digitalRead(TOGGLE_PINS[i]) == LOW);
+    toggleState[i] = false;
   }
 }
 
@@ -92,7 +109,9 @@ void handleMomentaryNotes(uint32_t nowMs) {
       if (nowMs - noteLastChangeMs[i] >= DEBOUNCE_MS) {
         noteLastChangeMs[i] = nowMs;
         notePressed[i] = pressedNow;
-        sendCC(MOMENTARY_CCS[i], pressedNow ? 127 : 0);
+
+        // Excluyente: solo actúa al presionar, nunca al soltar.
+        if (pressedNow) setExclusiveMomentarySelection(i);
       }
     }
   }
@@ -105,6 +124,8 @@ void handleToggleCCs(uint32_t nowMs) {
       if (nowMs - toggleLastChangeMs[i] >= DEBOUNCE_MS) {
         toggleLastChangeMs[i] = nowMs;
         togglePhysicalPressed[i] = pressedNow;
+
+        // Independiente: toggle por pulsación (flanco de bajada).
         if (pressedNow) {
           toggleState[i] = !toggleState[i];
           sendCC(TOGGLE_CCS[i], toggleState[i] ? 127 : 0);
@@ -156,7 +177,7 @@ void setup() {
     if (millis() - waitStart > 5000) break;
   }
 
-  // Estado inicial de los CC toggle (todos en 0)
+  // Estado inicial del grupo on/off independiente: todo en OFF.
   for (uint8_t i = 0; i < TOGGLE_STATE_COUNT; i++) {
     sendCC(TOGGLE_CCS[i], 0);
   }

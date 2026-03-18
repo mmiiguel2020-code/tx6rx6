@@ -1,5 +1,13 @@
 {
   "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "checkpointNote",
+      "type": "promptString",
+      "description": "Nota corta para el checkpoint antes de cerrar",
+      "default": "cierre de sesion"
+    }
+  ],
   "tasks": [
     {
       "label": "PIO: Build",
@@ -43,6 +51,25 @@
         "PIO: Monitor"
       ],
       "problemMatcher": []
+    },
+    {
+      "label": "Checkpoint: Save Session Before Close",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/checkpoint/save_session.ps1",
+        "-Note",
+        "${input:checkpointNote}"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
     }
   ]
 }

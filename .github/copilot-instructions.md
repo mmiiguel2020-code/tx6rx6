@@ -45,6 +45,11 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 ## Git Workflow (desde 2026-03-18)
 **REGLA: TODO se registra en git. Cada tarea = rama + commit.**
 
+### Cierre de sesión
+- Antes de cerrar VS Code o apagar la laptop, ejecutar la tarea `Checkpoint: Save Session Before Close`.
+- Esa tarea genera/actualiza `SESSION_CHECKPOINT.md`, hace `git add -A` y crea un commit automático de checkpoint.
+- No cerrar la sesión de trabajo dejando cambios sin checkpoint en git.
+
 ### Branches activas
 - `feature/tx-espnow-upload` - Subida de TX (bloqueado por puerto COM)
 - `feature/rx-espnow-upload` - Subida de RX (depende de TX)
@@ -74,6 +79,7 @@ Controlador USB MIDI para ESP32-S3 con integración en FL Studio.
 - Compilar: `pio run`
 - Subir: `pio run -t upload`
 - Monitor: `pio device monitor -b 115200`
+- Checkpoint antes de cerrar: `powershell -ExecutionPolicy Bypass -File .\tools\checkpoint\save_session.ps1 -Note "cierre de sesion"`
 - Git status: `git status`
 - Commit: `git commit -am "mensaje descriptivo"`
 - Ver historial: `git log --oneline -10`

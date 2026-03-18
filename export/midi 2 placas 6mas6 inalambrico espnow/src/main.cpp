@@ -31,7 +31,8 @@ static constexpr uint8_t ESP_NOW_CHANNEL = 1;
 static constexpr uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 #if defined(ROLE_TX)
-bool momentaryPressed[6] = {};
+bool momentaryPhysicalPressed[6] = {};
+bool momentaryState[6] = {};
 bool togglePhysicalPressed[6] = {};
 bool toggleState[6] = {};
 uint32_t momentaryLastChangeMs[6] = {};
@@ -47,7 +48,8 @@ static constexpr uint32_t TX_SCAN_INTERVAL_MS = 5;
 void initButtons() {
   for (uint8_t i = 0; i < 6; i++) {
     pinMode(MOMENTARY_PINS[i], INPUT_PULLUP);
-    momentaryPressed[i] = (digitalRead(MOMENTARY_PINS[i]) == LOW);
+    momentaryPhysicalPressed[i] = (digitalRead(MOMENTARY_PINS[i]) == LOW);
+    momentaryState[i] = false;
   }
   for (uint8_t i = 0; i < 6; i++) {
     pinMode(TOGGLE_PINS[i], INPUT_PULLUP);
@@ -60,10 +62,16 @@ bool scanButtons(uint32_t nowMs) {
 
   for (uint8_t i = 0; i < 6; i++) {
     bool pressedNow = (digitalRead(MOMENTARY_PINS[i]) == LOW);
-    if (pressedNow != momentaryPressed[i] && nowMs - momentaryLastChangeMs[i] >= DEBOUNCE_MS) {
+    if (pressedNow != momentaryPhysicalPressed[i] && nowMs - momentaryLastChangeMs[i] >= DEBOUNCE_MS) {
       momentaryLastChangeMs[i] = nowMs;
-      momentaryPressed[i] = pressedNow;
-      changed = true;
+      momentaryPhysicalPressed[i] = pressedNow;
+
+      if (pressedNow && !momentaryState[i]) {
+        for (uint8_t j = 0; j < 6; j++) {
+          momentaryState[j] = (j == i);
+        }
+        changed = true;
+      }
     }
   }
 
@@ -87,7 +95,7 @@ void updatePacketFromState() {
   uint8_t tMask = 0;
 
   for (uint8_t i = 0; i < 6; i++) {
-    if (momentaryPressed[i]) {
+    if (momentaryState[i]) {
       mMask |= (1u << i);
     }
     if (toggleState[i]) {

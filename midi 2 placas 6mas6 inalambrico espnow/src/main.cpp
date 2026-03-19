@@ -32,7 +32,15 @@ static constexpr uint8_t ESP_NOW_CHANNEL = 1;
 static constexpr uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 static constexpr uint32_t LED_PULSE_MS = 80;
 
-#if defined(RGB_BUILTIN)
+#if defined(NATIVE_LED_RGB_PIN)
+void setNativeLed(bool on) {
+  if (on) {
+    neopixelWrite(NATIVE_LED_RGB_PIN, 0, 16, 0);
+  } else {
+    neopixelWrite(NATIVE_LED_RGB_PIN, 0, 0, 0);
+  }
+}
+#elif defined(RGB_BUILTIN)
 void setNativeLed(bool on) {
   if (on) {
     neopixelWrite(RGB_BUILTIN, 0, 16, 0);

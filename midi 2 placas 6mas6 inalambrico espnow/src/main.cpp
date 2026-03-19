@@ -216,6 +216,18 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
     }
   }
 }
+
+// Give host time to enumerate USB MIDI before enabling WiFi/ESP-NOW,
+// which can otherwise interrupt the first USB negotiation on some PCs.
+void waitForUsbEnumeration(uint32_t timeoutMs) {
+  uint32_t start = millis();
+  while ((millis() - start) < timeoutMs) {
+    if (tud_mounted()) {
+      break;
+    }
+    delay(10);
+  }
+}
 #endif
 
 void initEspNow() {
@@ -264,6 +276,7 @@ void setup() {
   USB.productName("ESP32-S3 MIDI Controller");
   USB.manufacturerName("ESP32S3");
   USB.begin();
+  waitForUsbEnumeration(5000);
   initEspNow();
   esp_now_register_recv_cb(onEspNowRx);
   rxEspNowReady = true;

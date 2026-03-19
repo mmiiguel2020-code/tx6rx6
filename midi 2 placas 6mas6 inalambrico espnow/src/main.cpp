@@ -30,6 +30,32 @@ struct EspNowStatePacket {
 static constexpr uint8_t PACKET_VERSION = 1;
 static constexpr uint8_t ESP_NOW_CHANNEL = 1;
 static constexpr uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+static constexpr uint32_t LED_PULSE_MS = 80;
+
+#if defined(RGB_BUILTIN)
+void setNativeLed(bool on) {
+  if (on) {
+    neopixelWrite(RGB_BUILTIN, 0, 16, 0);
+  } else {
+    neopixelWrite(RGB_BUILTIN, 0, 0, 0);
+  }
+}
+#elif defined(LED_BUILTIN)
+void setNativeLed(bool on) {
+  digitalWrite(LED_BUILTIN, on ? HIGH : LOW);
+}
+#else
+void setNativeLed(bool on) {
+  (void)on;
+}
+#endif
+
+void initNativeLed() {
+#if defined(LED_BUILTIN)
+  pinMode(LED_BUILTIN, OUTPUT);
+#endif
+  setNativeLed(false);
+}
 
 #if defined(ROLE_TX)
 bool momentaryPhysicalPressed[6] = {};
@@ -45,6 +71,7 @@ uint32_t lastScanMs = 0;
 static constexpr uint32_t TX_HEARTBEAT_MS = 1000;
 static constexpr uint32_t TX_IDLE_DEEP_SLEEP_MS = 300000;
 static constexpr uint32_t TX_SCAN_INTERVAL_MS = 5;
+uint32_t txLedPulseUntilMs = 0;
 
 void initButtons() {
   for (uint8_t i = 0; i < 6; i++) {
@@ -71,6 +98,7 @@ bool scanButtons(uint32_t nowMs) {
         for (uint8_t j = 0; j < 6; j++) {
           momentaryState[j] = (j == i);
         }
+        txLedPulseUntilMs = nowMs + LED_PULSE_MS;
         changed = true;
       }
     }
@@ -83,6 +111,7 @@ bool scanButtons(uint32_t nowMs) {
       togglePhysicalPressed[i] = pressedNow;
       if (pressedNow) {
         toggleState[i] = !toggleState[i];
+        txLedPulseUntilMs = nowMs + LED_PULSE_MS;
         changed = true;
       }
     }
@@ -156,6 +185,7 @@ static void registerMidiInterface() {
 bool rxMomentaryState[6] = {};
 bool rxToggleState[6] = {};
 bool rxEspNowReady = false;
+uint32_t rxLedPulseUntilMs = 0;
 portMUX_TYPE rxPacketMux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool rxPacketPending = false;
 EspNowStatePacket rxPendingPacket = {PACKET_VERSION, 0, 0, 0};
@@ -203,6 +233,7 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
         sendCC(MOMENTARY_CCS[selectedMomentary], 127);
       }
     }
+    rxLedPulseUntilMs = millis() + LED_PULSE_MS;
   }
 
   // Grupo on/off independiente (CC20..25): cada bit es independiente.
@@ -213,6 +244,7 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       if (tud_midi_mounted()) {
         sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
       }
+      rxLedPulseUntilMs = millis() + LED_PULSE_MS;
     }
   }
 }
@@ -272,6 +304,7 @@ void onEspNowRx(const uint8_t *mac, const uint8_t *data, int len) {
 #endif
 
 void setup() {
+  initNativeLed();
 #if defined(ROLE_RX)
   USB.productName("ESP32-S3 MIDI Controller");
   USB.manufacturerName("ESP32S3");
@@ -296,6 +329,7 @@ void setup() {
 void loop() {
 #if defined(ROLE_TX)
   uint32_t now = millis();
+  setNativeLed(now < txLedPulseUntilMs);
   if (now - lastScanMs >= TX_SCAN_INTERVAL_MS) {
     lastScanMs = now;
     bool changed = scanButtons(now);
@@ -335,6 +369,8 @@ void loop() {
   if (hasPendingPacket && tud_midi_mounted()) {
     applyPacketToMidi(packetToApply);
   }
+
+  setNativeLed(millis() < rxLedPulseUntilMs);
 
   delay(1);
 #endif

@@ -3,6 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $false
 
 $repoRoot = (git rev-parse --show-toplevel).Trim()
 if (-not $repoRoot) {
@@ -24,8 +25,8 @@ if (-not $remotes -or ($remotes.Count -eq 1 -and [string]::IsNullOrWhiteSpace($r
 }
 
 $remoteName = $remotes[0].Trim()
-$upstream = (git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>$null).Trim()
-if ([string]::IsNullOrWhiteSpace($upstream)) {
+$upstream = (git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>$null)
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($upstream)) {
     git push -u $remoteName $branch
 } else {
     git push

@@ -2,8 +2,26 @@
     "idf.currentSetup": "C:/Espressif/frameworks/esp-idf-v5.5.3/",
     "files.autoSave": "afterDelay",
     "files.autoSaveDelay": 700,
+    "files.watcherExclude": {
+        "**/.git/**": true,
+        "**/.pio/**": true,
+        "**/.venv/**": true,
+        "**/__pycache__/**": true,
+        "**/export/**": true,
+        "**/backup_codigo_esp32s3_cc_2026-03-03_18-01/**": true,
+        "**/codigo 6ma6 44 pines usb funcional/**": true,
+        "**/instalacion de 6mas6 usb funcional/**": true
+    },
+    "search.exclude": {
+        "**/.pio": true,
+        "**/.venv": true,
+        "**/export": true,
+        "**/backup_codigo_esp32s3_cc_2026-03-03_18-01": true,
+        "**/codigo 6ma6 44 pines usb funcional": true,
+        "**/instalacion de 6mas6 usb funcional": true
+    },
     "files.hotExit": "onExitAndWindowClose",
     "window.restoreWindows": "all",
     "terminal.integrated.enablePersistentSessions": true,
-    "terminal.integrated.persistentSessionReviveProcess": "onExit"
+    "terminal.integrated.persistentSessionReviveProcess": "never"
 }

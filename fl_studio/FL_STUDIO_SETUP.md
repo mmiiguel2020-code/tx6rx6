@@ -25,9 +25,24 @@ Ya está configurado para:
 
 ## Prueba rápida
 1. Reinicia FL Studio.
-2. Presiona un toggle físico (CC20..25) en la ESP32.
-3. Verifica que mutea el track correspondiente.
-4. Cambia mute con mouse en FL (tracks 1..6): el estado debe volver a la ESP32 por feedback CC.
+2. Presiona una tecla del teclado asignada al script (por defecto C4 / MIDI note 60) para iniciar la pista.
+3. Verifica que la canción empieza a reproducirse en loop a 112 BPM.
+4. Presiona un toggle físico (CC20..25) en la ESP32 para seleccionar un tono de guitarra.
+5. Solo un tono debe quedar activo a la vez: el script mutea los otros 5 tonos automáticamente.
+6. El LED correspondiente al tone activo debe encenderse en la ESP32.
+
+## Cómo funciona ahora
+- La tecla del teclado dispara el inicio de la pista en FL Studio.
+- Los samples de guitarra se asignan a 6 tracks exclusivas en el mixer.
+- El TRX MIDI envía CC20..25 para elegir el tono activo.
+- El tono activo acompaña la pista en tiempo, y los demás tonos quedan apagados.
+
+## Configuración recomendada en FL Studio
+1. Asigna los 6 samples de guitarra a 6 canales/mixer tracks independientes.
+2. Deja la pista de batería en un canal separado.
+3. Usa la tecla C4 (o cambia `START_NOTE` en el script) para iniciar la reproducción.
+4. Asegúrate de que el proyecto está en 112 BPM.
+5. Verifica que tu controlador MIDI está en el mismo Port Input/Output.
 
 ## Subir firmware
 Desde este proyecto:

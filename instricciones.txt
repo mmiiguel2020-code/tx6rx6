@@ -1,0 +1,15 @@
+INSTRICCIONES - COPIA MINIMA ESP32S3 MIDI CC
+
+1) Descomprimir copia y abrir carpeta en VS Code.
+2) Conectar ESP32-S3.
+3) Subir firmware: pio run -t upload
+
+Mapeo:
+- Push: CC 30..35
+- On/Off: CC 20..25
+
+FL Studio:
+- Copiar device_ESP32S3_MuteLED.py a carpeta Hardware
+- Reiniciar FL
+- Activar Input/Output del controlador
+- Elegir ESP32S3_MuteLED

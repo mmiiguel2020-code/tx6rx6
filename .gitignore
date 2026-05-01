@@ -1,0 +1,37 @@
+# PlatformIO
+.pio/
+.env/
+libdeps/
+
+# Build files
+build/
+
+# Arduino specific
+*.o
+*.a
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.zip
+*.pioenvs/
+
+# VS Code
+.vscode/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+
+# Temporary files
+*~
+*.tmp
+*.swp

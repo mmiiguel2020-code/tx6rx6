@@ -17,6 +17,8 @@ static constexpr uint8_t MOMENTARY_PINS[6] = {4, 5, 6, 7, 15, 16};
 static constexpr uint8_t MOMENTARY_CCS[6] = {30, 31, 32, 33, 34, 35};
 static constexpr uint8_t TOGGLE_PINS[6] = {8, 9, 10, 11, 12, 13};
 static constexpr uint8_t TOGGLE_CCS[6] = {20, 21, 22, 23, 24, 25};
+static constexpr uint8_t EXCLUSIVE_TOGGLE_PINS[6] = {14, 17, 18, 19, 20, 21};
+static constexpr uint8_t EXCLUSIVE_TOGGLE_CCS[6] = {36, 37, 38, 39, 40, 41};
 static constexpr uint8_t MIDI_CHANNEL = 1;
 static constexpr uint32_t DEBOUNCE_MS = 20;
 
@@ -25,9 +27,10 @@ struct EspNowStatePacket {
   uint8_t seq;
   uint8_t momentaryMask;
   uint8_t toggleMask;
+  uint8_t exclusiveToggleMask;
 };
 
-static constexpr uint8_t PACKET_VERSION = 1;
+static constexpr uint8_t PACKET_VERSION = 2;
 static constexpr uint8_t ESP_NOW_CHANNEL = 1;
 static constexpr uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
@@ -36,8 +39,11 @@ bool momentaryPhysicalPressed[6] = {};
 bool momentaryState[6] = {};
 bool togglePhysicalPressed[6] = {};
 bool toggleState[6] = {};
+bool exclusiveTogglePhysicalPressed[6] = {};
+bool exclusiveToggleState[6] = {};
 uint32_t momentaryLastChangeMs[6] = {};
 uint32_t toggleLastChangeMs[6] = {};
+uint32_t exclusiveToggleLastChangeMs[6] = {};
 EspNowStatePacket txPacket = {PACKET_VERSION, 0, 0, 0};
 uint32_t lastTxMs = 0;
 uint32_t lastUserActivityMs = 0;
@@ -55,6 +61,11 @@ void initButtons() {
   for (uint8_t i = 0; i < 6; i++) {
     pinMode(TOGGLE_PINS[i], INPUT_PULLUP);
     togglePhysicalPressed[i] = (digitalRead(TOGGLE_PINS[i]) == LOW);
+  }
+  for (uint8_t i = 0; i < 6; i++) {
+    pinMode(EXCLUSIVE_TOGGLE_PINS[i], INPUT_PULLUP);
+    exclusiveTogglePhysicalPressed[i] = (digitalRead(EXCLUSIVE_TOGGLE_PINS[i]) == LOW);
+    exclusiveToggleState[i] = false;
   }
 }
 
@@ -88,12 +99,33 @@ bool scanButtons(uint32_t nowMs) {
     }
   }
 
+  for (uint8_t i = 0; i < 6; i++) {
+    bool pressedNow = (digitalRead(EXCLUSIVE_TOGGLE_PINS[i]) == LOW);
+    if (pressedNow != exclusiveTogglePhysicalPressed[i] && nowMs - exclusiveToggleLastChangeMs[i] >= DEBOUNCE_MS) {
+      exclusiveToggleLastChangeMs[i] = nowMs;
+      exclusiveTogglePhysicalPressed[i] = pressedNow;
+
+      if (pressedNow) {
+        if (exclusiveToggleState[i]) {
+          exclusiveToggleState[i] = false;
+        } else {
+          for (uint8_t j = 0; j < 6; j++) {
+            exclusiveToggleState[j] = false;
+          }
+          exclusiveToggleState[i] = true;
+        }
+        changed = true;
+      }
+    }
+  }
+
   return changed;
 }
 
 void updatePacketFromState() {
   uint8_t mMask = 0;
   uint8_t tMask = 0;
+  uint8_t exclusiveMask = 0;
 
   for (uint8_t i = 0; i < 6; i++) {
     if (momentaryState[i]) {
@@ -102,12 +134,16 @@ void updatePacketFromState() {
     if (toggleState[i]) {
       tMask |= (1u << i);
     }
+    if (exclusiveToggleState[i]) {
+      exclusiveMask |= (1u << i);
+    }
   }
 
   txPacket.version = PACKET_VERSION;
   txPacket.seq++;
   txPacket.momentaryMask = mMask;
   txPacket.toggleMask = tMask;
+  txPacket.exclusiveToggleMask = exclusiveMask;
 }
 
 uint64_t buildWakeMaskFromButtons() {
@@ -115,6 +151,7 @@ uint64_t buildWakeMaskFromButtons() {
   for (uint8_t i = 0; i < 6; i++) {
     wakeMask |= (1ULL << MOMENTARY_PINS[i]);
     wakeMask |= (1ULL << TOGGLE_PINS[i]);
+    wakeMask |= (1ULL << EXCLUSIVE_TOGGLE_PINS[i]);
   }
   return wakeMask;
 }
@@ -155,6 +192,7 @@ static void registerMidiInterface() {
 
 bool rxMomentaryState[6] = {};
 bool rxToggleState[6] = {};
+bool rxExclusiveToggleState[6] = {};
 bool rxEspNowReady = false;
 portMUX_TYPE rxPacketMux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool rxPacketPending = false;
@@ -212,6 +250,17 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       rxToggleState[i] = toggleOn;
       if (tud_midi_mounted()) {
         sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
+      }
+    }
+  }
+
+  // Grupo exclusivo on/off (CC26..31): solo un botón puede estar activo.
+  for (uint8_t i = 0; i < 6; i++) {
+    bool exclusiveOn = (packet.exclusiveToggleMask & (1u << i)) != 0;
+    if (exclusiveOn != rxExclusiveToggleState[i]) {
+      rxExclusiveToggleState[i] = exclusiveOn;
+      if (tud_midi_mounted()) {
+        sendCC(EXCLUSIVE_TOGGLE_CCS[i], exclusiveOn ? 127 : 0);
       }
     }
   }

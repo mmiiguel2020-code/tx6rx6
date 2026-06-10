@@ -1,22 +1,20 @@
 ﻿# Session Checkpoint
 
-- Timestamp: 2026-06-09 13:59:01
-- Branch: feature/tx-rx-2
+- Timestamp: 2026-06-10 15:01:27
+- Branch: feature/tx-espnow-upload
 - Regla: todo se trabaja y se guarda con git
 
 ## Nota
-- Checkpoint tx rx 2 - save project state for GitHub
+- TX upload FAILED: reinstalacion TX en COM4
 
 ## Git Status
--  M "midi 2 placas 6mas6 inalambrico espnow/src/main.cpp"
-- ?? .editorconfig
-- ?? deepseek-cli-es/manejadores.py
-- ?? keep_full.png
-- ?? keep_image.png
+- M  SESSION_CHECKPOINT.md
+- M  "midi 2 placas 6mas6 inalambrico espnow/platformio.ini"
+- M  "midi 2 placas 6mas6 inalambrico espnow/src/main.cpp"
 
 ## Ãšltimos Commits
+- e6eb001 checkpoint: pre-close save 2026-06-09_13-59-01
 - 1663a6e instalar git
 - 78b74d6 quiero trabajar con fl studio
 - 684ead0 checkpoint: pre-close save 2026-03-18_17-02-06
 - 2f6af72 checkpoint: pre-close save 2026-03-18_16-54-47
-- 22ebbb5 checkpoint: pre-close save 2026-03-18_16-51-37

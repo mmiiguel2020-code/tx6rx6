@@ -20,7 +20,7 @@ $uploadSucceeded = $false
 
 try {
     Set-Location $txProjectPath
-    pio run -e esp32s3_tx -t upload
+    pio run -e esp32s3 -t upload
     if ($LASTEXITCODE -ne 0) {
         throw "La subida de TX falló."
     }

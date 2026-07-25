@@ -4,6 +4,30 @@
 #include <esp_sleep.h>
 #include <esp_wifi.h>
 
+#if defined(ROLE_TX)
+#include <FastLED.h>
+#define LED_PIN  48
+#define NUM_LEDS 1
+CRGB leds[NUM_LEDS];
+uint32_t ledOffMs = 0;
+bool ledOn = false;
+
+void ledFlash() {
+  leds[0] = CRGB::Blue;
+  FastLED.show();
+  ledOn = true;
+  ledOffMs = millis() + 100;
+}
+
+void ledUpdate() {
+  if (ledOn && millis() >= ledOffMs) {
+    leds[0] = CRGB::Black;
+    FastLED.show();
+    ledOn = false;
+  }
+}
+#endif
+
 #if defined(ROLE_RX)
 #include "USB.h"
 #include "esp32-hal-tinyusb.h"
@@ -60,13 +84,11 @@ void initButtons() {
 
 bool scanButtons(uint32_t nowMs) {
   bool changed = false;
-
   for (uint8_t i = 0; i < 6; i++) {
     bool pressedNow = (digitalRead(MOMENTARY_PINS[i]) == LOW);
     if (pressedNow != momentaryPhysicalPressed[i] && nowMs - momentaryLastChangeMs[i] >= DEBOUNCE_MS) {
       momentaryLastChangeMs[i] = nowMs;
       momentaryPhysicalPressed[i] = pressedNow;
-
       if (pressedNow && !momentaryState[i]) {
         for (uint8_t j = 0; j < 6; j++) {
           momentaryState[j] = (j == i);
@@ -75,7 +97,6 @@ bool scanButtons(uint32_t nowMs) {
       }
     }
   }
-
   for (uint8_t i = 0; i < 6; i++) {
     bool pressedNow = (digitalRead(TOGGLE_PINS[i]) == LOW);
     if (pressedNow != togglePhysicalPressed[i] && nowMs - toggleLastChangeMs[i] >= DEBOUNCE_MS) {
@@ -87,23 +108,16 @@ bool scanButtons(uint32_t nowMs) {
       }
     }
   }
-
   return changed;
 }
 
 void updatePacketFromState() {
   uint8_t mMask = 0;
   uint8_t tMask = 0;
-
   for (uint8_t i = 0; i < 6; i++) {
-    if (momentaryState[i]) {
-      mMask |= (1u << i);
-    }
-    if (toggleState[i]) {
-      tMask |= (1u << i);
-    }
+    if (momentaryState[i]) mMask |= (1u << i);
+    if (toggleState[i])    tMask |= (1u << i);
   }
-
   txPacket.version = PACKET_VERSION;
   txPacket.seq++;
   txPacket.momentaryMask = mMask;
@@ -120,10 +134,7 @@ uint64_t buildWakeMaskFromButtons() {
 }
 
 void enterDeepSleepIfIdle(uint32_t nowMs) {
-  if (nowMs - lastUserActivityMs < TX_IDLE_DEEP_SLEEP_MS) {
-    return;
-  }
-
+  if (nowMs - lastUserActivityMs < TX_IDLE_DEEP_SLEEP_MS) return;
   uint64_t wakeMask = buildWakeMaskFromButtons();
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   esp_sleep_enable_ext1_wakeup(wakeMask, ESP_EXT1_WAKEUP_ANY_LOW);
@@ -136,12 +147,8 @@ void enterDeepSleepIfIdle(uint32_t nowMs) {
 static uint16_t midiDescriptorCb(uint8_t *dst, uint8_t *itf) {
   uint8_t itfnum = *itf;
   *itf += 2;
-
   uint8_t epOut = tinyusb_get_free_duplex_endpoint();
-  if (!epOut) {
-    return 0;
-  }
-
+  if (!epOut) return 0;
   uint8_t epIn = 0x80 | epOut;
   uint8_t desc[] = {TUD_MIDI_DESCRIPTOR(itfnum, 0, epOut, epIn, 64)};
   memcpy(dst, desc, sizeof(desc));
@@ -170,7 +177,6 @@ void sendCC(uint8_t cc, uint8_t value) {
 }
 
 void applyPacketToMidi(const EspNowStatePacket &packet) {
-  // Grupo excluyente (CC30..35): solo un botón activo a la vez.
   uint8_t selectedMomentary = 0xFF;
   for (uint8_t i = 0; i < 6; i++) {
     if (packet.momentaryMask & (1u << i)) {
@@ -178,8 +184,6 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       break;
     }
   }
-
-  // Detectar cambio en la selección excluyente.
   uint8_t lastSelectedMomentary = 0xFF;
   for (uint8_t i = 0; i < 6; i++) {
     if (rxMomentaryState[i]) {
@@ -187,36 +191,24 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       break;
     }
   }
-
   if (selectedMomentary != lastSelectedMomentary) {
-    // Apagar el anterior.
     if (lastSelectedMomentary < 6) {
       rxMomentaryState[lastSelectedMomentary] = false;
-      if (tud_midi_mounted()) {
-        sendCC(MOMENTARY_CCS[lastSelectedMomentary], 0);
-      }
+      if (tud_midi_mounted()) sendCC(MOMENTARY_CCS[lastSelectedMomentary], 0);
     }
-    // Encender el nuevo.
     if (selectedMomentary < 6) {
       rxMomentaryState[selectedMomentary] = true;
-      if (tud_midi_mounted()) {
-        sendCC(MOMENTARY_CCS[selectedMomentary], 127);
-      }
+      if (tud_midi_mounted()) sendCC(MOMENTARY_CCS[selectedMomentary], 127);
     }
   }
-
-  // Grupo on/off independiente (CC20..25): cada bit es independiente.
   for (uint8_t i = 0; i < 6; i++) {
     bool toggleOn = (packet.toggleMask & (1u << i)) != 0;
     if (toggleOn != rxToggleState[i]) {
       rxToggleState[i] = toggleOn;
-      if (tud_midi_mounted()) {
-        sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
-      }
+      if (tud_midi_mounted()) sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
     }
   }
 }
-
 #endif
 
 void initEspNow() {
@@ -225,16 +217,11 @@ void initEspNow() {
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(ESP_NOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
-
-  if (esp_now_init() != ESP_OK) {
-    return;
-  }
-
+  if (esp_now_init() != ESP_OK) return;
   esp_now_peer_info_t peerInfo = {};
   memcpy(peerInfo.peer_addr, BROADCAST_MAC, 6);
   peerInfo.channel = ESP_NOW_CHANNEL;
   peerInfo.encrypt = false;
-
   if (!esp_now_is_peer_exist(BROADCAST_MAC)) {
     esp_now_add_peer(&peerInfo);
   }
@@ -243,16 +230,10 @@ void initEspNow() {
 #if defined(ROLE_RX)
 void onEspNowRx(const uint8_t *mac, const uint8_t *data, int len) {
   (void)mac;
-  if (len != sizeof(EspNowStatePacket)) {
-    return;
-  }
-
+  if (len != sizeof(EspNowStatePacket)) return;
   EspNowStatePacket packet;
   memcpy(&packet, data, sizeof(packet));
-  if (packet.version != PACKET_VERSION) {
-    return;
-  }
-
+  if (packet.version != PACKET_VERSION) return;
   portENTER_CRITICAL(&rxPacketMux);
   rxPendingPacket = packet;
   rxPacketPending = true;
@@ -273,6 +254,10 @@ void setup() {
 #endif
 
 #if defined(ROLE_TX)
+  FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
+  FastLED.setBrightness(50);
+  leds[0] = CRGB::Black;
+  FastLED.show();
   initButtons();
   lastUserActivityMs = millis();
   updatePacketFromState();
@@ -292,24 +277,22 @@ void loop() {
       updatePacketFromState();
       esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
       lastTxMs = now;
+      ledFlash();
     }
   }
-
   if (now - lastTxMs >= TX_HEARTBEAT_MS) {
     updatePacketFromState();
     esp_now_send(BROADCAST_MAC, reinterpret_cast<const uint8_t *>(&txPacket), sizeof(txPacket));
     lastTxMs = now;
   }
-
+  ledUpdate();
   enterDeepSleepIfIdle(now);
-
   delay(1);
 #else
   uint8_t midiIn[16];
   while (tud_midi_available()) {
     tud_midi_stream_read(midiIn, sizeof(midiIn));
   }
-
   bool hasPendingPacket = false;
   EspNowStatePacket packetToApply;
   portENTER_CRITICAL(&rxPacketMux);
@@ -319,11 +302,9 @@ void loop() {
     hasPendingPacket = true;
   }
   portEXIT_CRITICAL(&rxPacketMux);
-
   if (hasPendingPacket && tud_midi_mounted()) {
     applyPacketToMidi(packetToApply);
   }
-
   delay(1);
 #endif
 }

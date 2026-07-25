@@ -53,3 +53,11 @@ Cuando vuelvas
 1. Terminar reinstall FL si quedó a medias.
 2. Probar mute; si falla → reflash RX en boot.
 3. Verificar scripts en carpeta OneDrive2 Hardware.
+
+## Reparar MIDI sin reiniciar PC (25 jul noche)
+Escritorio: Reparar ESP32 MIDI.lnk
+Script: tools/rx/reparar_esp32_midi.ps1
+Bat: tools/rx/Reparar ESP32 MIDI.bat
+Commit: cf82375
+Uso: LEDs OK pero FL no mutea -> doble clic acceso directo (Admin) -> pulsar TX en prueba -> abrir FL.
+

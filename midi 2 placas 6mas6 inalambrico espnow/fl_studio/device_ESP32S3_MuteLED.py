@@ -1,3 +1,7 @@
+# name=ESP32S3_MuteLED
+# supportedDevices=ESP32-S3 MIDI Controller
+# receiveFrom=ESP32-S3 MIDI Controller
+
 import device
 import midi
 import mixer
@@ -38,11 +42,17 @@ def _send_all_feedback():
 
 
 def OnInit():
+    print("ESP32S3_MuteLED: script cargado OK")
     _send_all_feedback()
 
 
 def OnRefresh(flags):
     _send_all_feedback()
+
+
+def OnMidiIn(event):
+    # Algunos builds de FL llaman OnMidiIn en vez de OnMidiMsg
+    OnMidiMsg(event)
 
 
 def OnMidiMsg(event):
@@ -55,13 +65,17 @@ def OnMidiMsg(event):
 
     track = _cc_to_track(event.data1)
     if track >= 0:
-        mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
+        muted = 1 if event.data2 >= 64 else 0
+        mixer.muteTrack(track, muted)
         _send_feedback(track)
+        print("ESP32 toggle CC", event.data1, "-> track", track, "mute", muted)
         event.handled = True
         return
 
     track = _momentary_cc_to_track(event.data1)
     if track >= 0:
-        mixer.muteTrack(track, 1 if event.data2 >= 64 else 0)
+        muted = 1 if event.data2 >= 64 else 0
+        mixer.muteTrack(track, muted)
         _send_feedback(track)
+        print("ESP32 momentary CC", event.data1, "-> track", track, "mute", muted)
         event.handled = True

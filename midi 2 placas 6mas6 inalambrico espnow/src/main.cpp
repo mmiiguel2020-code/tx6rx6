@@ -4,7 +4,7 @@
 #include <esp_sleep.h>
 #include <esp_wifi.h>
 
-#if defined(ROLE_TX)
+#if defined(ROLE_TX) || defined(ROLE_RX)
 #include <FastLED.h>
 #define LED_PIN  48
 #define NUM_LEDS 1
@@ -12,8 +12,8 @@ CRGB leds[NUM_LEDS];
 uint32_t ledOffMs = 0;
 bool ledOn = false;
 
-void ledFlash() {
-  leds[0] = CRGB::Blue;
+void ledFlash(CRGB color = CRGB::Blue) {
+  leds[0] = color;
   FastLED.show();
   ledOn = true;
   ledOffMs = millis() + 100;
@@ -176,7 +176,16 @@ void sendCC(uint8_t cc, uint8_t value) {
   sendMidi3(0xB0 | (MIDI_CHANNEL - 1), cc, value);
 }
 
-void applyPacketToMidi(const EspNowStatePacket &packet) {
+void sendAllStateToMidi() {
+  if (!tud_midi_mounted()) return;
+  for (uint8_t i = 0; i < 6; i++) {
+    sendCC(MOMENTARY_CCS[i], rxMomentaryState[i] ? 127 : 0);
+    sendCC(TOGGLE_CCS[i], rxToggleState[i] ? 127 : 0);
+  }
+}
+
+void applyPacketToMidi(const EspNowStatePacket &packet, bool forceSend) {
+  const bool canSend = tud_midi_mounted();
   uint8_t selectedMomentary = 0xFF;
   for (uint8_t i = 0; i < 6; i++) {
     if (packet.momentaryMask & (1u << i)) {
@@ -191,21 +200,24 @@ void applyPacketToMidi(const EspNowStatePacket &packet) {
       break;
     }
   }
-  if (selectedMomentary != lastSelectedMomentary) {
-    if (lastSelectedMomentary < 6) {
+  if (selectedMomentary != lastSelectedMomentary || forceSend) {
+    if (lastSelectedMomentary < 6 && selectedMomentary != lastSelectedMomentary) {
       rxMomentaryState[lastSelectedMomentary] = false;
-      if (tud_midi_mounted()) sendCC(MOMENTARY_CCS[lastSelectedMomentary], 0);
+      if (canSend) sendCC(MOMENTARY_CCS[lastSelectedMomentary], 0);
     }
-    if (selectedMomentary < 6) {
-      rxMomentaryState[selectedMomentary] = true;
-      if (tud_midi_mounted()) sendCC(MOMENTARY_CCS[selectedMomentary], 127);
+    for (uint8_t i = 0; i < 6; i++) {
+      bool on = (i == selectedMomentary);
+      if (rxMomentaryState[i] != on || forceSend) {
+        rxMomentaryState[i] = on;
+        if (canSend) sendCC(MOMENTARY_CCS[i], on ? 127 : 0);
+      }
     }
   }
   for (uint8_t i = 0; i < 6; i++) {
     bool toggleOn = (packet.toggleMask & (1u << i)) != 0;
-    if (toggleOn != rxToggleState[i]) {
+    if (toggleOn != rxToggleState[i] || forceSend) {
       rxToggleState[i] = toggleOn;
-      if (tud_midi_mounted()) sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
+      if (canSend) sendCC(TOGGLE_CCS[i], toggleOn ? 127 : 0);
     }
   }
 }
@@ -242,6 +254,13 @@ void onEspNowRx(const uint8_t *mac, const uint8_t *data, int len) {
 #endif
 
 void setup() {
+#if defined(ROLE_TX) || defined(ROLE_RX)
+  FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
+  FastLED.setBrightness(50);
+  leds[0] = CRGB::Black;
+  FastLED.show();
+#endif
+
 #if defined(ROLE_RX)
   USB.productName("ESP32-S3 MIDI Controller");
   USB.manufacturerName("ESP32S3");
@@ -254,10 +273,6 @@ void setup() {
 #endif
 
 #if defined(ROLE_TX)
-  FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
-  FastLED.setBrightness(50);
-  leds[0] = CRGB::Black;
-  FastLED.show();
   initButtons();
   lastUserActivityMs = millis();
   updatePacketFromState();
@@ -289,22 +304,38 @@ void loop() {
   enterDeepSleepIfIdle(now);
   delay(1);
 #else
+  static bool wasMidiMounted = false;
+  const bool midiMounted = tud_midi_mounted();
+
   uint8_t midiIn[16];
   while (tud_midi_available()) {
     tud_midi_stream_read(midiIn, sizeof(midiIn));
   }
+
+  // Si FL reabre el puerto USB MIDI, reenviar estado completo
+  if (midiMounted && !wasMidiMounted) {
+    sendAllStateToMidi();
+    ledFlash(CRGB::Green);
+  }
+  wasMidiMounted = midiMounted;
+
   bool hasPendingPacket = false;
   EspNowStatePacket packetToApply;
   portENTER_CRITICAL(&rxPacketMux);
   if (rxPacketPending) {
     packetToApply = rxPendingPacket;
+    // Solo consumir el paquete si podemos enviarlo, o si actualizamos estado local
     rxPacketPending = false;
     hasPendingPacket = true;
   }
   portEXIT_CRITICAL(&rxPacketMux);
-  if (hasPendingPacket && tud_midi_mounted()) {
-    applyPacketToMidi(packetToApply);
+
+  if (hasPendingPacket) {
+    // Actualiza estado siempre; envía CC solo si USB MIDI está montado
+    applyPacketToMidi(packetToApply, false);
+    ledFlash(midiMounted ? CRGB::Green : CRGB::Red);
   }
+  ledUpdate();
   delay(1);
 #endif
 }

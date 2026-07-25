@@ -1,46 +1,55 @@
-CONTINUAR — tx6rx6 (guardado local 25 jul 2026, antes de reiniciar laptop)
-==========================================================================
+CONTINUAR — tx6rx6 (guardado local 25 jul 2026, antes de reiniciar PC)
+======================================================================
 
 Repo local
 ----------
 C:\Users\MIGUEL\clon de git tx rx\tx6rx6
+Rama: feature/tx-espnow-upload
 
 GitHub
 ------
 https://github.com/mmiiguel2020-code/tx6rx6
 
-Síntoma al cerrar sesión
-------------------------
-- Windows SÍ reconoce RX como `ESP32-S3 MIDI Controller` (USB MIDI OK).
-- TX: al pulsar botón, LED azul parpadea → TX vivo y envía.
-- RX: no confirma recepción / no mutea en FL.
-- Conclusión: el corte está en enlace ESP-NOW TX→RX (o RX no aplica paquetes),
-  NO en el reconocimiento USB. Ser MIDI en Windows ≠ radio OK.
-- FL Studio se bugueó durante la prueba.
-- AutoHotkey activo era PlayCumbia-FL-Hold0.ahk (solo tecla 9) → no toca MIDI.
-- loopMIDI NO instalado tras el restablecimiento de Windows (solo hace falta
-  para LiveStructures / presets tocada, no para TX/RX USB directo).
-
-Firmware de trabajo
--------------------
-Carpeta:
-  midi 2 placas 6mas6 inalambrico espnow\
-
-Subir:
-  RX (USB a laptop):  pio run -e esp32s3_rx -t upload
-  TX (cargador/otra USB): pio run -e esp32s3_tx -t upload
-
-Si falla upload: BOOT + RESET, soltar BOOT, reintentar.
-
-Cuando vuelvas — checklist
---------------------------
-1. Abrir FL solo después de probar radio.
-2. Power-cycle RX (USB) + TX (alimentación).
-3. Si TX LED sí y mute no → reflash RX y luego TX con el mismo firmware.
-4. En FL: habilitar SOLO RX Input+Output, mismo Port, script ESP32S3_MuteLED.
-5. Desactivar temporalmente LiveStructures en ese puerto si estorba.
-
-Proyecto relacionado
+Diagnóstico (25 jul)
 --------------------
-Documents\presets tocada\  (LiveStructures / click Channel Rack)
-Escritorio: Presets tocada.lnk
+- TX LED + RX LED parpadean al pulsar → ESP-NOW OK.
+- Windows ve `ESP32-S3 MIDI Controller`.
+- Monitor WinMM (`tools/rx/midi_listen_esp32.py`): **0 mensajes MIDI**.
+- Conclusión: radio OK; **USB MIDI del RX no entrega CC** a la PC.
+- FL no es la única causa (aunque había scripts en carpeta equivocada).
+
+FL Studio — rutas de scripts
+----------------------------
+FL usa (factory controllers aquí):
+  OneDrive2\Documentos\Image-Line\FL Studio\Settings\Hardware\
+
+También hay copia en:
+  Documents\Image-Line\FL Studio\Settings\Hardware\
+
+Script: ESP32-S3 MIDI Controller / ESP32S3_MuteLED
+Usuario iba a **reinstalar FL** antes de este reinicio.
+
+Firmware pendiente de subir al RX
+---------------------------------
+Cambios locales en:
+  midi 2 placas 6mas6 inalambrico espnow\src\main.cpp
+  - LED RX al recibir (verde si USB montado, rojo si no)
+  - Reenvío de estado al remount USB MIDI
+  - FastLED también en env esp32s3_rx
+
+Subir RX:
+1. Cerrar FL
+2. BOOT + RESET + soltar BOOT en placa RX
+3. pio run -e esp32s3_rx -t upload
+   (desde carpeta midi 2 placas 6mas6 inalambrico espnow)
+
+Prueba sin FL
+-------------
+python tools/rx/midi_listen_esp32.py
+(pulsar TX durante ~20s; debe listar CC)
+
+Cuando vuelvas
+--------------
+1. Terminar reinstall FL si quedó a medias.
+2. Probar mute; si falla → reflash RX en boot.
+3. Verificar scripts en carpeta OneDrive2 Hardware.

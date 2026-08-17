@@ -37,6 +37,7 @@ CRGB groupColor(uint8_t group) {
     case 1:  return CRGB::Blue;    // kits 1-6
     case 2:  return CRGB::Green;   // grupo de 2
     case 3:  return CRGB::Yellow;  // grupo de 3
+    case 4:  return CRGB::Cyan;    // grupo de 5
     default: return CRGB::Purple;  // on/off
   }
 }
@@ -78,9 +79,11 @@ static constexpr ButtonDef BUTTONS[] = {
     {8, 20, 2},  {9, 21, 2},
     // Botones 9-11: grupo de 3, excluyentes entre si
     {10, 22, 3}, {11, 23, 3}, {12, 24, 3},
-    // Botones 12-23: on/off independientes
-    {13, 25, 0}, {1, 70, 0},  {2, 71, 0},  {14, 72, 0}, {17, 73, 0}, {18, 74, 0},
-    {21, 75, 0}, {39, 76, 0}, {40, 77, 0}, {41, 78, 0}, {42, 79, 0}, {47, 80, 0},
+    // Botones 12-16: grupo de 5, excluyentes entre si
+    {13, 25, 4}, {1, 70, 4},  {2, 71, 4},  {14, 72, 4}, {17, 73, 4},
+    // Botones 17-23: on/off independientes
+    {18, 74, 0}, {21, 75, 0}, {39, 76, 0}, {40, 77, 0}, {41, 78, 0},
+    {42, 79, 0}, {47, 80, 0},
 };
 
 static constexpr uint8_t BUTTON_COUNT = sizeof(BUTTONS) / sizeof(BUTTONS[0]);

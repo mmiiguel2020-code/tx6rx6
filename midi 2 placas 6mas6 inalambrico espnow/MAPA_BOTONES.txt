@@ -1,6 +1,7 @@
 ===========================================================
  MAPA DE BOTONES  -  ESP32-S3 TX (inalambrico) -> RX (USB)
  23 botones. Canal MIDI 1. Pulsado = CC 127, suelto = CC 0.
+ Actualizado 16 ago 2026: nuevo grupo de 5 (botones 12-16).
 ===========================================================
 
 COMO FUNCIONA
@@ -51,15 +52,21 @@ COMO FUNCIONA
 
 
 -----------------------------------------------------------
- ON / OFF  (12 botones, cada uno independiente)
- Pulsas y se queda encendido, vuelves a pulsar y se apaga.
- LED de la placa: MORADO
+ GRUPO 4 - QUINTETO  (5 botones, EXCLUYENTES entre ellos)
+ LED de la placa: CIAN
 -----------------------------------------------------------
   Boton 12   GPIO 13   CC 25
   Boton 13   GPIO  1   CC 70
   Boton 14   GPIO  2   CC 71
   Boton 15   GPIO 14   CC 72
   Boton 16   GPIO 17   CC 73
+
+
+-----------------------------------------------------------
+ ON / OFF  (7 botones, cada uno independiente)
+ Pulsas y se queda encendido, vuelves a pulsar y se apaga.
+ LED de la placa: MORADO
+-----------------------------------------------------------
   Boton 17   GPIO 18   CC 74
   Boton 18   GPIO 21   CC 75
   Boton 19   GPIO 39   CC 76
@@ -83,7 +90,8 @@ COMO FUNCIONA
      AZUL      kit (botones 1-6)
      VERDE     grupo de 2 (botones 7-8)
      AMARILLO  grupo de 3 (botones 9-11)
-     MORADO    on/off (botones 12-23)
+     CIAN      grupo de 5 (botones 12-16)
+     MORADO    on/off (botones 17-23)
 
   En el RX ademas:
      ROJO      llego la pulsacion por radio pero FL no tiene
@@ -149,11 +157,11 @@ COMO FUNCIONA
 ===========================================================
   CC 20, 21              grupo de 2 excluyentes
   CC 22, 23, 24          grupo de 3 excluyentes
-  CC 25                  on/off
+  CC 25, 70, 71, 72, 73  grupo de 5 excluyentes
   CC 30 a 35             kits excluyentes (los lee el script)
-  CC 70 a 80             on/off nuevos
+  CC 74 a 80             on/off independientes
 
-  Los kits (CC 30-35) los gestiona el script device_Grupos5_Cycle5.py.
+  Los kits (CC 30-35) los gestiona el script device_Grupos5.py.
   El resto conviene mapearlos con "Link to controller" nativo:
   clic derecho en el control de FL -> Link to controller -> pulsa el boton.
 

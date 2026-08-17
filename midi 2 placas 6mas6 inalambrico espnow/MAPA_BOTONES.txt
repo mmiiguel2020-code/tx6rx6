@@ -1,6 +1,6 @@
 ===========================================================
  MAPA DE BOTONES  -  ESP32-S3 TX (inalambrico) -> RX (USB)
- 23 botones. Canal MIDI 1. Pulsado = CC 127, suelto = CC 0.
+ 23 botones. Canal MIDI 1. Encendido = CC 127, apagado = CC 0.
  Actualizado 16 ago 2026: nuevo grupo de 5 (botones 12-16).
 ===========================================================
 
@@ -11,69 +11,102 @@ COMO FUNCIONA
   El TX decide los grupos; el RX solo traduce a MIDI.
   Si cambias el mapa hay que regrabar LAS DOS placas.
 
+  CABLEADO DE CADA BOTON: una patilla al GPIO de la tabla,
+  la otra a GND. Sin resistencias (pull-up interno).
+  GPIO en reposo = 3.3V ; pulsado = GND.
 
------------------------------------------------------------
- GRUPO 1 - KITS  (6 botones, EXCLUYENTES)
- Solo uno activo a la vez. Al pulsar uno, el anterior se apaga.
- Volver a pulsar el que ya esta activo NO lo apaga, pero reafirma su CC
- y parpadea igual, para que ninguna pulsacion se quede sin respuesta.
- LED de la placa: AZUL
------------------------------------------------------------
-  Boton  1   GPIO  4   CC 30
-  Boton  2   GPIO  5   CC 31
-  Boton  3   GPIO  6   CC 32
-  Boton  4   GPIO  7   CC 33
-  Boton  5   GPIO 15   CC 34
-  Boton  6   GPIO 16   CC 35
-
-  OJO CON LA NUMERACION: el numero de boton es el de esta lista, no el
-  del GPIO. El "boton 1" es el que va al GPIO 4. Si dices "el 4",
-  aclara si hablas del boton 4 (GPIO 7) o del GPIO 4 (boton 1).
-
-  Al arrancar el TX no hay ningun kit activo. El primer kit que pulses
-  queda seleccionado.
+  OJO CON LA NUMERACION: el numero de boton es el de esta lista,
+  no el del GPIO. El "boton 1" es el que va al GPIO 4.
+  Si dices "el 4", aclara si es el boton 4 (GPIO 7) o el GPIO 4
+  (que es el boton 1).
 
 
------------------------------------------------------------
- GRUPO 2 - PAREJA  (2 botones, EXCLUYENTES entre ellos)
- LED de la placa: VERDE
------------------------------------------------------------
-  Boton  7   GPIO  8   CC 20
-  Boton  8   GPIO  9   CC 21
+===========================================================
+ TABLA COMPLETA  (boton -> GPIO -> CC -> que hace)
+===========================================================
+
+ BOTON  GPIO   CC   GRUPO        QUE HACE
+ -----  ----  ----  -----------  --------------------------------
+   1      4    30   KIT          kit 4: canales 34-38
+   2      5    31   KIT          kit 3: canales 29-33
+   3      6    32   KIT          kit 6: canales 44-48
+   4      7    33   KIT          kit 5: canales 39-43
+   5     15    34   KIT          kit 2: canales 24-28
+   6     16    35   KIT          kit 1: canales 19-23
+
+   7      8    20   PAREJA       (Link to controller) ______________
+   8      9    21   PAREJA       (Link to controller) ______________
+
+   9     10    22   TRIO         (Link to controller) ______________
+  10     11    23   TRIO         (Link to controller) ______________
+  11     12    24   TRIO         (Link to controller) ______________
+
+  12     13    25   QUINTETO     (Link to controller) ______________
+  13      1    70   QUINTETO     (Link to controller) ______________
+  14      2    71   QUINTETO     (Link to controller) ______________
+  15     14    72   QUINTETO     (Link to controller) ______________
+  16     17    73   QUINTETO     (Link to controller) ______________
+
+  17     18    74   ON/OFF       (Link to controller) ______________
+  18     21    75   ON/OFF       (Link to controller) ______________
+  19     39    76   ON/OFF       (Link to controller) ______________
+  20     40    77   ON/OFF       (Link to controller) ______________
+  21     41    78   ON/OFF       (Link to controller) ______________
+  22     42    79   ON/OFF       (Link to controller) ______________
+  23     47    80   ON/OFF       (Link to controller) ______________
+
+ Las lineas en blanco son para que apuntes a mano que control
+ de FL le pusiste a cada boton.
 
 
------------------------------------------------------------
- GRUPO 3 - TRIO  (3 botones, EXCLUYENTES entre ellos)
- LED de la placa: AMARILLO
------------------------------------------------------------
-  Boton  9   GPIO 10   CC 22
-  Boton 10   GPIO 11   CC 23
-  Boton 11   GPIO 12   CC 24
+===========================================================
+ QUE SIGNIFICA CADA GRUPO
+===========================================================
+
+ KIT  (botones 1-6, CC 30-35)          LED AZUL
+   Excluyentes entre si: solo un kit suena a la vez.
+   Al pulsar uno, el anterior se apaga.
+   Volver a pulsar el que ya esta activo NO lo apaga, pero
+   reafirma su CC y parpadea igual.
+   Al arrancar el TX no hay ningun kit activo; el primero
+   que pulses queda seleccionado.
+   Estos los gestiona el script de FL device_Grupos5.py:
+   mutea y desmutea los canales, sin Link to controller.
+
+ PAREJA  (botones 7-8, CC 20-21)       LED VERDE
+   Excluyentes entre los dos.
+
+ TRIO  (botones 9-11, CC 22-24)        LED AMARILLO
+   Excluyentes entre los tres.
+
+ QUINTETO  (botones 12-16, CC 25 y 70-73)   LED CIAN
+   Excluyentes entre los cinco: solo uno encendido a la vez.
+   Al pulsar otro, el anterior manda su CC a 0 automaticamente.
+   Volver a pulsar el que ya esta activo no lo apaga.
+
+ ON/OFF  (botones 17-23, CC 74-80)     LED MORADO
+   Independientes: cada uno va por su cuenta.
+   Pulsas y se queda encendido, vuelves a pulsar y se apaga.
+
+ Los cuatro grupos son independientes entre si: puedes tener
+ a la vez un kit, uno de la pareja, uno del trio, uno del
+ quinteto y los on/off que quieras.
 
 
------------------------------------------------------------
- GRUPO 4 - QUINTETO  (5 botones, EXCLUYENTES entre ellos)
- LED de la placa: CIAN
------------------------------------------------------------
-  Boton 12   GPIO 13   CC 25
-  Boton 13   GPIO  1   CC 70
-  Boton 14   GPIO  2   CC 71
-  Boton 15   GPIO 14   CC 72
-  Boton 16   GPIO 17   CC 73
+===========================================================
+ COMO SE MAPEA EN FL STUDIO
+===========================================================
+  MIDI Settings:
+    Input  ESP32-S3 MIDI Controller = ON
+    Output ESP32-S3 MIDI Controller = OFF   <<< importante
+      (con Output ON se hace un bucle y el audio se satura)
+    Controller type = Grupos5 kits
 
+  Kits (CC 30-35): no toques nada, los lee el script.
 
------------------------------------------------------------
- ON / OFF  (7 botones, cada uno independiente)
- Pulsas y se queda encendido, vuelves a pulsar y se apaga.
- LED de la placa: MORADO
------------------------------------------------------------
-  Boton 17   GPIO 18   CC 74
-  Boton 18   GPIO 21   CC 75
-  Boton 19   GPIO 39   CC 76
-  Boton 20   GPIO 40   CC 77
-  Boton 21   GPIO 41   CC 78
-  Boton 22   GPIO 42   CC 79
-  Boton 23   GPIO 47   CC 80
+  Los demas (CC 20-25 y 70-80): clic derecho en el control de
+  FL -> Link to controller -> pulsa el boton en la placa.
+  El script los deja pasar libres a proposito.
 
 
 ===========================================================
@@ -88,9 +121,9 @@ COMO FUNCIONA
   El color te dice de que grupo era, sin mirar la pantalla:
 
      AZUL      kit (botones 1-6)
-     VERDE     grupo de 2 (botones 7-8)
-     AMARILLO  grupo de 3 (botones 9-11)
-     CIAN      grupo de 5 (botones 12-16)
+     VERDE     pareja (botones 7-8)
+     AMARILLO  trio (botones 9-11)
+     CIAN      quinteto (botones 12-16)
      MORADO    on/off (botones 17-23)
 
   En el RX ademas:
@@ -109,34 +142,30 @@ COMO FUNCIONA
 ===========================================================
   Si algo deja de responder, en vez de adivinar:
 
-  1) Ver que botones llegan a la placa TX
+  1) Saber que placa hay en un puerto COM
+     python "C:\Users\MIGUEL\Documents\tools_pc\identificar_placa.py" COM4
+     El TX contesta con su tabla de botones. El RX no tiene
+     consola: su USB nativo es el interfaz MIDI.
+
+  2) Ver que botones llegan a la placa TX
      python "C:\Users\MIGUEL\Documents\tools_pc\leer_arranque.py" COM4 30
      Resetea el TX, lista los 23 pines con su nivel y luego imprime
      una linea por cada pulsacion. Si pulsas y no sale nada, el fallo
      es del boton o del cable, no del firmware.
 
-  2) Probar la cadena entera sin tocar un boton
+  3) Probar la cadena entera sin tocar un boton
      python "C:\Users\MIGUEL\Documents\tools_pc\test_cadena.py" COM4
      Simula pulsaciones y comprueba que los CC llegan al PC.
-     Dice si el fallo esta en las placas o en FL Studio.
      FL debe estar cerrado: Windows no deja abrir la misma entrada
      MIDI en dos programas a la vez.
 
-  3) Ver en crudo que MIDI llega
+  4) Ver en crudo que MIDI llega
      python "C:\Users\MIGUEL\Documents\tools_pc\midi_monitor.py"
 
   SIMULAR UN BOTON A MANO
      El TX escucha por su puerto serie. Escribe el numero del boton
      (1 a 23) y Enter, y actua como si lo hubieras pulsado. Sirve
      para mapear en FL sin levantarte a tocar la placa.
-
-
-===========================================================
- CABLEADO
-===========================================================
-  Cada boton: un patilla al GPIO, la otra a GND.
-  No hacen falta resistencias, el ESP32 usa pull-up interno.
-  GPIO en reposo = 3.3V ; pulsado = GND.
 
 
 ===========================================================
@@ -153,27 +182,23 @@ COMO FUNCIONA
 
 
 ===========================================================
- RESUMEN DE CC (para Link to controller en FL)
-===========================================================
-  CC 20, 21              grupo de 2 excluyentes
-  CC 22, 23, 24          grupo de 3 excluyentes
-  CC 25, 70, 71, 72, 73  grupo de 5 excluyentes
-  CC 30 a 35             kits excluyentes (los lee el script)
-  CC 74 a 80             on/off independientes
-
-  Los kits (CC 30-35) los gestiona el script device_Grupos5.py.
-  El resto conviene mapearlos con "Link to controller" nativo:
-  clic derecho en el control de FL -> Link to controller -> pulsa el boton.
-
-
-===========================================================
  REGRABAR LAS PLACAS
 ===========================================================
   Carpeta:
   C:\Users\MIGUEL\clon de git tx rx\tx6rx6\midi 2 placas 6mas6 inalambrico espnow
 
+  Identificacion de las dos placas (16 ago 2026):
+    TX  MAC DC:B4:D9:13:5F:F4   sale como puerto COM (consola)
+    RX  MAC FC:01:2C:CC:69:B8   sale como ESP32-S3 MIDI Controller
+
   TX:  pio run -e esp32s3_tx -t upload --upload-port COMx
-  RX:  pio run -e esp32s3_rx -t upload --upload-port COMx
+  RX:  el RX en marcha no tiene puerto COM. Ponlo en modo descarga
+       (manten BOOT, pulsa y suelta RESET, suelta BOOT) y usa:
+       python "C:\Users\MIGUEL\Documents\tools_pc\flashear_rx.py"
+       Espera el puerto nuevo, comprueba la MAC para no grabar
+       la placa equivocada, y graba.
+       Al terminar, pulsa RESET en el RX para que vuelva a salir
+       como dispositivo MIDI.
 
   Si da "Failed to connect / No serial data received":
   manten pulsado BOOT, pulsa y suelta RESET, suelta BOOT, y repite.

@@ -27,12 +27,12 @@ COMO FUNCIONA
 
  BOTON  GPIO   CC   GRUPO        QUE HACE
  -----  ----  ----  -----------  --------------------------------
-   1      4    30   KIT          kit 4: canales 34-38
-   2      5    31   KIT          kit 3: canales 29-33
-   3      6    32   KIT          kit 6: canales 44-48
-   4      7    33   KIT          kit 5: canales 39-43
-   5     15    34   KIT          kit 2: canales 24-28
-   6     16    35   KIT          kit 1: canales 19-23
+   1      4    30   KIT          kit 4 (canales 34-38) ____________
+   2      5    31   KIT          kit 3 (canales 29-33) ____________
+   3      6    32   KIT          kit 6 (canales 44-48) ____________
+   4      7    33   KIT          kit 5 (canales 39-43) ____________
+   5     15    34   KIT          kit 2 (canales 24-28) ____________
+   6     16    35   KIT          kit 1 (canales 19-23) ____________
 
    7      8    20   PAREJA       (Link to controller) ______________
    8      9    21   PAREJA       (Link to controller) ______________
@@ -70,8 +70,8 @@ COMO FUNCIONA
    reafirma su CC y parpadea igual.
    Al arrancar el TX no hay ningun kit activo; el primero
    que pulses queda seleccionado.
-   Estos los gestiona el script de FL device_Grupos5.py:
-   mutea y desmutea los canales, sin Link to controller.
+   Los canales entre parentesis son el reparto que usabas con
+   el script viejo; ahora se mapean con Link to controller.
 
  PAREJA  (botones 7-8, CC 20-21)       LED VERDE
    Excluyentes entre los dos.
@@ -96,17 +96,28 @@ COMO FUNCIONA
 ===========================================================
  COMO SE MAPEA EN FL STUDIO
 ===========================================================
+  SIN SCRIPT (16 ago 2026). Se borraron todos los scripts del
+  ESP32 porque devolvian MIDI a la placa en cada refresco de FL
+  y eso saturaba el audio. Ahora todo va por Link to controller.
+
   MIDI Settings:
     Input  ESP32-S3 MIDI Controller = ON
     Output ESP32-S3 MIDI Controller = OFF   <<< importante
       (con Output ON se hace un bucle y el audio se satura)
-    Controller type = Grupos5 kits
+    Controller type = (none) / Generic controller
+      NO elijas ningun script. Si aparece uno con el nombre
+      ESP32-S3 MIDI Controller es que volvio un device_*.py
+      a la carpeta Hardware: borralo.
 
-  Kits (CC 30-35): no toques nada, los lee el script.
+  Todos los CC (20-25, 30-35 y 70-80) se mapean igual:
+  clic derecho en el control de FL -> Link to controller ->
+  pulsa el boton en la placa.
 
-  Los demas (CC 20-25 y 70-80): clic derecho en el control de
-  FL -> Link to controller -> pulsa el boton en la placa.
-  El script los deja pasar libres a proposito.
+  Los kits (CC 30-35) ya no mutean canales solos: eso lo hacia
+  el script. La exclusion entre botones la sigue haciendo el
+  ESP32, asi que al pulsar un kit el anterior manda su CC a 0.
+  Linkea cada CC de kit al control que quieras (por ejemplo el
+  mute de un grupo, o el volumen de un canal).
 
 
 ===========================================================
